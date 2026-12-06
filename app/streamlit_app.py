@@ -4,6 +4,7 @@ Reads only the small files in app/data and app/models (written by src/export_app
 so it runs anywhere without the Postgres database.
 Run locally: uv run streamlit run app/streamlit_app.py
 """
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ import streamlit as st
 APP = Path(__file__).resolve().parent
 ROOT = APP.parent
 sys.path.insert(0, str(ROOT / "src"))
+from bahn_delays.journey import TRANSFER_MIN, JourneyPlanner, week_minute  # noqa: E402
 from bahn_delays.modeling import encode  # noqa: E402  (same encoding as training)
 
 DATA, MODELS = APP / "data", APP / "models"
@@ -42,6 +44,20 @@ def load():
 @st.cache_resource
 def load_models():
     return {name: joblib.load(MODELS / f"hgb_{name}.joblib") for name in ["planning", "live"]}
+
+
+@st.cache_resource
+def load_planner():
+    daily = pd.read_parquet(DATA / "daily.parquet")
+    n_days = pd.to_datetime(daily.service_date).loc[lambda s: s >= "2026-09-01"].nunique()
+    return JourneyPlanner(
+        pd.read_parquet(DATA / "route_patterns.parquet"),
+        pd.read_parquet(DATA / "route_pattern_stops.parquet"),
+        pd.read_parquet(DATA / "route_hist.parquet"),
+        pd.read_parquet(DATA / "recent_7d.parquet"),
+        load_models()["planning"],
+        n_days,
+    )
 
 
 def fmt_p(p):
@@ -73,9 +89,83 @@ c2.metric("Late (6+ min)", f"{tot.late / tot.served:.1%}")
 c3.metric("Cancelled", f"{tot.cancelled / tot.planned:.1%}")
 c4.metric("Average delay", f"{tot.delay_sum / tot.served:.1f} min")
 
-tab_when, tab_where, tab_lines, tab_clusters, tab_predict, tab_model = st.tabs(
-    ["When", "Where", "Lines", "Station types", "Predict a trip", "About the model"]
+tab_journey, tab_when, tab_where, tab_lines, tab_clusters, tab_predict, tab_model = st.tabs(
+    ["Plan a journey", "When", "Where", "Lines", "Station types", "Single stop", "About the model"]
 )
+
+# ---------------- Plan a journey ----------------
+with tab_journey:
+    jp = load_planner()
+    st.subheader("Will my train be late?")
+    st.caption("Pick two stations in the Munich S-Bahn area, a day and a time. You get every direct line between "
+               "them (or the best routes with one change) and the chance of a 6+ minute delay.")
+    c1, c2, c3, c4 = st.columns([3, 3, 1.4, 1.4])
+    frm = c1.selectbox("From", jp.stations, index=jp.stations.index("München-Pasing"), key="j_from")
+    to = c2.selectbox("To", jp.stations, index=jp.stations.index("Flughafen München"), key="j_to")
+    j_day = c3.selectbox("Day", DAYS, index=1, key="j_day")
+    dep = c4.time_input("Departure", value=dt.time(8, 0), step=900, key="j_time")
+    start_t = week_minute(DAYS.index(j_day) + 1, dep.hour, dep.minute)
+    base = d["metrics"]["split"]["test_late_share"]
+
+    def stops_text(n):
+        return "non-stop" if n == 1 else f"{n} stops"
+
+    if frm == to:
+        st.info("Pick two different stations.")
+    else:
+        options = jp.direct(frm, to, start_t)
+        if options:
+            st.markdown(f"**{len(options)} direct line{'s' if len(options) > 1 else ''}**, fastest first")
+            for o in options[:5]:
+                with st.container(border=True):
+                    st.markdown(f"#### {o.line} towards {o.towards}")
+                    per_day = f"{o.trains_per_day:.0f}" if o.trains_per_day >= 10 else f"{o.trains_per_day:.1f}"
+                    st.caption(f"{stops_text(o.stops)} · about {o.minutes} min · ~{per_day} trains a day in Sep–Nov")
+                    a, b, c = st.columns(3)
+                    a.metric(f"Leaves {frm} 6+ min late", fmt_p(o.p_depart_late))
+                    b.metric(f"Arrives at {to} 6+ min late", fmt_p(o.p_arrive_late),
+                             delta=f"{100 * (o.p_arrive_late - base):+.0f} pts vs average stop", delta_color="inverse",
+                             help="Model estimate for a typical train on this line at this time. It uses the last "
+                                  "7 days of data (end of November, a punctual period) as input, so it's often "
+                                  "below the Sep–Nov history next to it.")
+                    if o.hist_served >= 20:
+                        c.metric("Same trip at that hour, Sep–Nov", f"{o.hist_share:.0%}",
+                                 help=f"{o.hist_late} of {o.hist_served} trains arrived 6+ min late")
+                    else:
+                        c.metric("Same trip at that hour, Sep–Nov", "too few trains")
+            o = options[0]
+            st.markdown(f"##### {o.line}: chance of a 6+ min delay at each stop from {frm} to {to}")
+            prof = o.profile.assign(label=lambda x: [f"{i + 1}. {s}" for i, s in enumerate(x.station)],
+                                    when=lambda x: [f"+{m} min" for m in x.minutes])
+            along = alt.Chart(prof).mark_bar(color=BLUE, cornerRadiusEnd=3, height=14).encode(
+                y=alt.Y("label:N", sort=list(prof.label), title=None, axis=alt.Axis(labelLimit=220)),
+                x=alt.X("p_late:Q", title="Chance of 6+ min delay", axis=alt.Axis(format="%"),
+                        scale=alt.Scale(domain=[0, max(0.5, float(prof.p_late.max()) + 0.05)])),
+                tooltip=["station", alt.Tooltip("when:N", title="after departure"),
+                         alt.Tooltip("p_late:Q", format=".0%", title="chance 6+ min late")],
+            ).properties(height=22 * len(prof) + 40)
+            st.altair_chart(along, width="stretch")
+        else:
+            changes = jp.with_one_change(frm, to, start_t)
+            if changes:
+                st.markdown("**No direct train between these stations.** Best routes with one change:")
+                for hub, l1, l2 in changes:
+                    with st.container(border=True):
+                        st.markdown(f"#### {l1.line} to {hub}, then {l2.line} to {to}")
+                        total = l1.minutes + TRANSFER_MIN + l2.minutes
+                        st.caption(f"about {total} min including {TRANSFER_MIN} min to change · "
+                                   f"{stops_text(l1.stops)} + {stops_text(l2.stops)}")
+                        a, b, c = st.columns(3)
+                        a.metric(f"{l1.line} reaches {hub} 6+ min late", fmt_p(l1.p_arrive_late))
+                        b.metric(f"{l2.line} reaches {to} 6+ min late", fmt_p(l2.p_arrive_late))
+                        c.metric("At least one leg 6+ min late",
+                                 fmt_p(1 - (1 - l1.p_arrive_late) * (1 - l2.p_arrive_late)),
+                                 help="Treats the two legs as independent, so it's a rough guide.")
+            else:
+                st.warning("No route with at most one change found in the data for these two stations.")
+    st.caption("Chances come from the planning model (timetable info and the last 7 days of data, no live data), "
+               "applied to the typical train on each line. Based on Sep–Nov 2026: later timetable changes "
+               "or works aren't known.")
 
 # ---------------- When ----------------
 with tab_when:

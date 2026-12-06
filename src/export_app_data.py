@@ -20,7 +20,7 @@ engine = get_engine()
 
 # 1. Marts as they are (already small)
 for table in ["mart_daily", "mart_hour_dow", "mart_line", "mart_station_hour", "mart_route_profile"]:
-    df = read_sql_fast(engine, f"SELECT * FROM {table}")
+    df = read_sql_fast(engine, f"SELECT * FROM {table} ORDER BY 1, 2, 3")
     df.to_parquet(OUT / f"{table.removeprefix('mart_')}.parquet", index=False)
     print(f"{table:<20} {len(df):>6} rows")
 
@@ -40,6 +40,7 @@ stations = read_sql_fast(engine, """
     SELECT m.*, c.cluster, c.cluster_name, c.peak_ratio, c.weekend_ratio
     FROM mart_station m
     LEFT JOIN station_clusters c USING (station)
+    ORDER BY station
 """)
 stations["lat"] = stations.eva.map(lambda e: coords.get(int(e), (None, None))[0])
 stations["lon"] = stations.eva.map(lambda e: coords.get(int(e), (None, None))[1])
@@ -63,6 +64,7 @@ combos = read_sql_fast(engine, """
     FROM features
     GROUP BY station, line
     HAVING count(*) >= 200
+    ORDER BY station, line
 """)
 combos.to_parquet(OUT / "predict_combos.parquet", index=False)
 recent = read_sql_fast(engine, """
@@ -70,11 +72,21 @@ recent = read_sql_fast(engine, """
     SELECT 'station' AS kind, station AS key, avg(is_late::int) AS late_share_7d FROM last_week GROUP BY station
     UNION ALL
     SELECT 'line', line, avg(is_late::int) FROM last_week GROUP BY line
+    ORDER BY 1, 2
 """)
 recent.to_parquet(OUT / "recent_7d.parquet", index=False)
 print(f"predict_combos       {len(combos):>6} rows | recent_7d {len(recent)} rows")
 
-# 4. Model metrics + cluster summary + models
+# 4. Route patterns for the journey planner (sql/05_routes.sql)
+read_sql_fast(engine, """
+    SELECT pattern_id, line, train_category, destination, n_stops, rides FROM route_patterns ORDER BY pattern_id
+""").to_parquet(OUT / "route_patterns.parquet", index=False)
+read_sql_fast(engine, "SELECT * FROM route_pattern_stops ORDER BY pattern_id, position").to_parquet(
+    OUT / "route_pattern_stops.parquet", index=False)
+read_sql_fast(engine, "SELECT * FROM route_hist ORDER BY 1, 2, 3, 4").to_parquet(OUT / "route_hist.parquet", index=False)
+print("route patterns exported")
+
+# 5. Model metrics + cluster summary + models
 shutil.copy(ROOT / "reports/metrics.json", OUT / "metrics.json")
 shutil.copy(ROOT / "reports/clusters.json", OUT / "clusters.json")
 for name in ["planning", "live"]:

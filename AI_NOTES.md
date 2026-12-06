@@ -28,6 +28,13 @@ rebuilt from the stop id; cancelled stops still carry delay values; some regiona
 pandas turns nullable ints into floats, which breaks `COPY`; Postgres row order changed a model result between runs
 until the training query got an `ORDER BY`.
 
+## Journey planner (6 Dec 2026, my idea, Claude built it)
+
+I asked for a way to enter a start and a destination and get the delay probability. Claude wrote
+`sql/05_routes.sql` (route patterns per line and direction), `src/bahn_delays/journey.py` (direct trips, one-change
+fallback, model applied at the destination) and the "Plan a journey" tab, and checked the answers against the history
+for the same trip and hour.
+
 ## My review notes
 
 _To fill in as I go through the code: what I changed, what I'd do differently, what I had to look up._

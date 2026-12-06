@@ -5,11 +5,13 @@ Which stations, lines and hours around Munich are most delay-prone, and can you 
 
 2.7 million planned train stops at 147 stations in the Munich S-Bahn area, September–November 2026, loaded into
 Postgres, cleaned and modelled in SQL, explored in a notebook, used to train two classifiers and a station
-clustering, and served as an interactive Streamlit dashboard.
+clustering, and served as an interactive Streamlit dashboard with a **journey planner**: pick a start station, a
+destination, a day and a time, and it shows every direct line (or the best routes with one change) with the chance
+of arriving 6+ minutes late.
 
 **Live dashboard: [munich-rail-delays.streamlit.app](https://munich-rail-delays.streamlit.app)**
 
-![Dashboard](docs/img/dashboard.png)
+![Journey planner](docs/img/dashboard_journey.png)
 
 ## Key findings
 
@@ -23,7 +25,7 @@ clustering, and served as an interactive Streamlit dashboard.
 | **Delay is sticky** | 6–9 min late at the previous stop → 88 % chance of 6+ min late at this one; 0–2 min → 1 %. |
 | **It got better** | 22.2 % late in September, 20.1 % in October, 18.4 % in November. |
 
-![Hour x weekday](reports/figures/heatmap_hour_weekday.png)
+![Dashboard overview](docs/img/dashboard.png)
 
 ## Prediction results
 
@@ -59,11 +61,13 @@ flowchart LR
     B -->|02_clean.sql| C[(stops)]
     C -->|03_features.sql| D[(features)]
     C -->|04_marts.sql| E[(mart_*)]
+    C -->|05_routes.sql| R[(route_patterns)]
     D -->|train.py| F[models + metrics]
     C -->|cluster.py| G[(station_clusters)]
     E --> H[export_app_data.py]
     F --> H
     G --> H
+    R --> H
     H -->|small parquet files| I[Streamlit dashboard]
 ```
 
@@ -71,7 +75,7 @@ flowchart LR
 |---|---|---|
 | Download 3 months (~1 GB) | `src/download_data.py` | ~1 min |
 | Filter to Munich area, load 2.8 M rows | `src/load_raw.py` | ~20 s |
-| Clean → features → marts | `sql/02_clean.sql`, `03_features.sql`, `04_marts.sql` via `src/build_db.py` | ~80 s |
+| Clean → features → marts → route patterns | `sql/02_clean.sql` … `05_routes.sql` via `src/build_db.py` | ~2 min |
 | Train + evaluate 6 models | `src/train.py` | ~5 min |
 | Cluster stations | `src/cluster.py` | ~15 s |
 | Export dashboard files | `src/export_app_data.py` | ~20 s |
@@ -97,8 +101,8 @@ database, because the app reads the exported files in `app/data`.
 app/            Streamlit dashboard + the small data/model files it reads
 notebooks/      00_peek (first look at the raw file), 01_explore (findings)
 reports/        metrics.json, clusters.json, figures used in this README
-sql/            00 raw schema · 01 sanity checks · 02 clean · 03 features · 04 marts
-src/            pipeline scripts; src/bahn_delays/ = shared helpers (db, feature encoding, plot style)
+sql/            00 raw schema · 01 sanity checks · 02 clean · 03 features · 04 marts · 05 route patterns
+src/            pipeline scripts; src/bahn_delays/ = shared helpers (db, feature encoding, journey planner, plot style)
 ```
 
 ## Design decisions
@@ -223,6 +227,30 @@ encoding; both `train.py` and the app import it, so a feature can't be encoded d
 next to the entrypoint first, so the slim `app/requirements.txt` (7 packages) is used instead of the full `uv.lock`
 with Jupyter, Postgres drivers and so on, which keeps the build fast.
 
+### Journey planner (`sql/05_routes.sql`, `src/bahn_delays/journey.py`)
+
+**Routes come from the data, not from a timetable API.** Every run is reduced to its line plus its exact sequence of
+stations; identical sequences form a *route pattern* (each direction and each short-turn variant is its own pattern).
+450 patterns that ran at least 30 times cover 99 % of all runs. For each pattern stop, SQL stores the median position
+and minutes from the start, and how often trains were late there per hour and weekday/weekend. A trip from A to B is
+then "every pattern that stops at A and later at B", which needs no routing engine and no extra data source.
+
+**The model is applied at the destination with direction-aware inputs.** The planning model was trained per stop, so
+the journey's answer is the model's prediction at the destination stop, with the hour shifted by the typical travel
+time (a 23:45 departure correctly lands on the next day) and the real position in that direction's run. When several
+patterns of a line serve the trip, their predictions are averaged weighted by how often each ran. Next to it the app
+shows what actually happened on that trip at that hour in Sep–Nov, so the estimate can be sanity-checked. The model is
+usually lower (by up to ~15 points on the trips I checked), because its "last 7 days" inputs come from the end of
+November, which ran more punctually than the three-month average.
+
+**One change, kept simple.** With no direct line, the planner finds stations reachable from A that also have a line to
+B, ranks them by typical total travel time and shows the best three, with a fixed 5-minute transfer. It reports each
+leg's risk and "at least one leg 6+ min late" assuming independent legs, and says so, because the real dependence
+(delay carried into a missed connection) isn't modelled.
+
+**Logic in a module, not in the UI.** `journey.py` has no Streamlit code, so it can be tested in a plain script
+(direct trips, trips needing a change, a departure that crosses midnight) and reused elsewhere.
+
 ### Reproducibility
 
 `uv.lock` pins every Python package, Docker pins Postgres 17, `make all` rebuilds everything from the raw files, and
@@ -234,8 +262,10 @@ two runs differed in the third decimal.
 
 * **Three months, autumn only.** No winter weather, no summer holidays. Next: add months as they appear.
 * **Delays are what the API last reported**, which is usually but not always the final actual time.
-* **The prediction tab uses a typical route position** for a station and line (both directions averaged), so it's a
-  rough guide rather than a timetable lookup. Next: direction-aware features from the destination.
+* **The journey planner predicts for the typical train on a line, not for a specific departure.** It doesn't know the
+  actual timetable, so it can suggest a line at an hour where that line doesn't run, and it doesn't model missed
+  connections. Next: join the planned departures so it can answer for "the 08:12 S8". (The *Single stop* tab still
+  averages both directions; the planner is the direction-aware version.)
 * **The live model is mostly the previous-stop rule.** Next: features about the whole network right now (how late
   the tunnel is in the last 30 minutes), which the rule can't capture.
 * **No automatic refresh.** Next: a monthly scheduled job (e.g. GitHub Actions) that downloads the new month, rebuilds

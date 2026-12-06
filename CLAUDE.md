@@ -10,7 +10,7 @@ Question: Which stations, lines and hours around Munich are most delay-prone, an
 - Local: data/raw/data-2026-09/10/11.parquet (gitignored, ~350 MB each: never load a full month into pandas; filter while reading)
 - Columns: station_name, xml_station_name, eva, train_number, line_number (null for ICE/IC/EC), final_destination_station, delay_in_min, time, arrival_is_canceled, departure_is_canceled, train_type, is_additional_stop, is_replacement_train, replaced_train_type, replaced_train_number, has_plan_record, train_line_ride_id, train_line_station_num, arrival_planned_time, arrival_change_time, departure_planned_time, departure_change_time, id
 - Gotchas: train_line_ride_id repeats daily (one run = regexp_replace(id, '-[0-9]+$', '')); cancelled stops still have delay values; delay_in_min = departure delay, or arrival delay at a terminus
-- Tables: raw_stops (as loaded) -> stops (clean) -> features -> mart_* ; station_clusters from src/cluster.py
+- Tables: raw_stops (as loaded) -> stops (clean) -> features -> mart_* ; route_patterns / route_pattern_stops / route_hist (sql/05_routes.sql, used by the journey planner in src/bahn_delays/journey.py) ; station_clusters from src/cluster.py
 
 ## Pipeline
 make db · make all (data, load, build, train, cluster, export, notebook) · make app. Details and design decisions in README.md.
