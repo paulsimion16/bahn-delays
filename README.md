@@ -7,7 +7,7 @@ Which stations, lines and hours around Munich are most delay-prone, and can you 
 Postgres, cleaned and modelled in SQL, explored in a notebook, used to train two classifiers and a station
 clustering, and served as an interactive Streamlit dashboard.
 
-**Live dashboard:** _link added after deploy_
+**Live dashboard: [munich-rail-delays.streamlit.app](https://munich-rail-delays.streamlit.app)**
 
 ![Dashboard](docs/img/dashboard.png)
 
@@ -218,6 +218,10 @@ continuum, and the three clusters are a useful way to summarise it.
 **Same feature code in training and serving.** `src/bahn_delays/modeling.py` defines the feature lists and the
 encoding; both `train.py` and the app import it, so a feature can't be encoded differently in production. The app's
 `requirements.txt` pins scikit-learn to the training version, because pickled models aren't portable across versions.
+
+**Deployed on Streamlit Community Cloud.** Free, redeploys on every push to `main`. It looks for a dependency file
+next to the entrypoint first, so the slim `app/requirements.txt` (7 packages) is used instead of the full `uv.lock`
+with Jupyter, Postgres drivers and so on, which keeps the build fast.
 
 ### Reproducibility
 

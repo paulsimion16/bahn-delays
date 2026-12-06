@@ -31,7 +31,7 @@ app/ · data/raw (gitignored) · models/ (gitignored) · notebooks/ · reports/ 
 2. Munich-area data in Postgres + exploration notebook with findings ✅
 3. Clean data + feature table in SQL, one command rebuilds it ✅
 4. Classifier (planning + live) and station clustering, honest evaluation ✅
-5. Streamlit dashboard + README with design decisions ✅ (deploy on Streamlit Community Cloud)
+5. Streamlit dashboard + README with design decisions ✅ deployed at https://munich-rail-delays.streamlit.app (Streamlit Community Cloud, Python 3.12, redeploys on push to main)
 Finished 6 Dec 2026. Next: P2.
 
 ## How to help me
