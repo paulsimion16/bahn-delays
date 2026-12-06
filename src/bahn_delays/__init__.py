@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from bahn-delays!")
+"""Shared helpers for the bahn-delays pipeline (database access, feature encoding, plot style)."""

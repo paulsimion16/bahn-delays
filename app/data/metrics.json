@@ -1,0 +1,101 @@
+{
+  "split": {
+    "train": "2026-09-01 .. 2026-10-31",
+    "test": "2026-11-01 .. 2026-11-30",
+    "train_rows": 1785990,
+    "test_rows": 819127,
+    "train_late_share": 0.2116,
+    "test_late_share": 0.1838
+  },
+  "late_share_by_month": {
+    "2026-09": 0.2221,
+    "2026-10": 0.2014,
+    "2026-11": 0.1838
+  },
+  "results": [
+    {
+      "model": "Base rate",
+      "roc_auc": 0.5,
+      "pr_auc": 0.1838,
+      "precision_top10pct": 0.1876,
+      "brier": 0.1508
+    },
+    {
+      "model": "Line \u00d7 hour lookup",
+      "roc_auc": 0.6398,
+      "pr_auc": 0.2813,
+      "precision_top10pct": 0.35,
+      "brier": 0.1452
+    },
+    {
+      "model": "Logistic regression (planning)",
+      "roc_auc": 0.7261,
+      "pr_auc": 0.3899,
+      "precision_top10pct": 0.4657,
+      "brier": 0.1339
+    },
+    {
+      "model": "Gradient boosting (planning)",
+      "roc_auc": 0.7351,
+      "pr_auc": 0.4007,
+      "precision_top10pct": 0.4815,
+      "brier": 0.1335
+    },
+    {
+      "model": "Previous-stop delay (no model)",
+      "roc_auc": 0.9562,
+      "pr_auc": 0.896,
+      "precision_top10pct": 0.9906,
+      "brier": null
+    },
+    {
+      "model": "Gradient boosting (live)",
+      "roc_auc": 0.9841,
+      "pr_auc": 0.9585,
+      "precision_top10pct": 0.9979,
+      "brier": 0.0281
+    }
+  ],
+  "prev_delay_rule": {
+    "rule": "late if previous stop was 6+ min late (stops with a previous stop)",
+    "precision": 0.9284,
+    "recall": 0.8743
+  },
+  "live_model_at_0_5": {
+    "threshold": 0.5,
+    "precision": 0.9361,
+    "recall": 0.8597
+  },
+  "permutation_importance_pr_auc": {
+    "planning": {
+      "station": 0.078,
+      "route_progress": 0.0735,
+      "hour": 0.0615,
+      "line": 0.0518,
+      "dow": 0.0435,
+      "stop_index": 0.0194,
+      "ride_stops": 0.0179,
+      "line_late_share_7d": 0.0142,
+      "station_late_share_7d": 0.013,
+      "is_terminus": 0.0038,
+      "train_category": 0.0,
+      "is_weekend": 0.0
+    },
+    "live": {
+      "prev_delay": 0.7623,
+      "min_since_prev": 0.0468,
+      "station": 0.0262,
+      "line": 0.0031,
+      "stop_index": 0.0019,
+      "route_progress": 0.0017,
+      "hour": 0.0015,
+      "dow": 0.0008,
+      "ride_stops": 0.0004,
+      "station_late_share_7d": 0.0003,
+      "line_late_share_7d": 0.0003,
+      "is_terminus": 0.0002,
+      "train_category": -0.0,
+      "is_weekend": 0.0
+    }
+  }
+}

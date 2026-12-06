@@ -1,0 +1,9 @@
+# Dependencies for the deployed dashboard only (Streamlit Community Cloud reads this file because it sits
+# next to the entrypoint). scikit-learn must match the version the models were trained with.
+streamlit==1.65.0
+pandas==2.3.3
+pyarrow==25.0.1
+scikit-learn==1.7.2
+joblib==1.6.0
+altair==6.2.2
+pydeck==0.9.3

@@ -1,7 +1,7 @@
 [project]
 name = "bahn-delays"
 version = "0.1.0"
-description = "Add your description here"
+description = "Munich-area Deutsche Bahn delays: Postgres pipeline, delay prediction and a Streamlit dashboard"
 readme = "README.md"
 authors = [
     { name = "paulsimion16", email = "paul.simion.sorin@gmail.com" }
@@ -16,10 +16,8 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "scikit-learn>=1.7.2",
     "sqlalchemy>=2.0.55",
+    "streamlit>=1.65.0",
 ]
-
-[project.scripts]
-bahn-delays = "bahn_delays:main"
 
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]

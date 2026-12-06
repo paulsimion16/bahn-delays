@@ -1,0 +1,81 @@
+{
+  "features": [
+    "late_share",
+    "peak_ratio",
+    "weekend_ratio",
+    "cancel_share",
+    "p90_delay"
+  ],
+  "k": 3,
+  "silhouette_by_k": {
+    "2": 0.2877,
+    "3": 0.2953,
+    "4": 0.2725,
+    "5": 0.2848,
+    "6": 0.2933
+  },
+  "summary": [
+    {
+      "cluster": 1,
+      "name": "Reliable",
+      "stations": 60,
+      "served": 666303,
+      "late_share": 0.12,
+      "peak_ratio": 1.391,
+      "weekend_ratio": 0.661,
+      "cancel_share": 0.027,
+      "p90_delay": 6.017,
+      "sbahn_share": 0.964
+    },
+    {
+      "cluster": 2,
+      "name": "Cancellation-prone",
+      "stations": 36,
+      "served": 354909,
+      "late_share": 0.127,
+      "peak_ratio": 1.248,
+      "weekend_ratio": 0.521,
+      "cancel_share": 0.072,
+      "p90_delay": 6.306,
+      "sbahn_share": 0.988
+    },
+    {
+      "cluster": 3,
+      "name": "Delay-prone",
+      "stations": 50,
+      "served": 1583080,
+      "late_share": 0.228,
+      "peak_ratio": 1.439,
+      "weekend_ratio": 0.62,
+      "cancel_share": 0.039,
+      "p90_delay": 8.92,
+      "sbahn_share": 0.861
+    }
+  ],
+  "largest_stations_per_cluster": {
+    "1": [
+      "Flughafen München",
+      "Flughafen München Besucherpark",
+      "München-Solln",
+      "München-Trudering",
+      "Grafing Bahnhof",
+      "Geltendorf"
+    ],
+    "2": [
+      "Dachau Bahnhof",
+      "Deisenhofen",
+      "München-Karlsfeld",
+      "München-Allach",
+      "München-Obermenzing",
+      "München-Untermenzing"
+    ],
+    "3": [
+      "München Hbf",
+      "München Donnersbergerbrücke",
+      "München Ost",
+      "München-Pasing",
+      "München-Hirschgarten",
+      "München Karlsplatz"
+    ]
+  }
+}

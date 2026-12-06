@@ -7,7 +7,15 @@ wheels/
 *.egg-info
 
 # Virtual environments
-.venv
+.venv*/
+
+# Secrets
 .env
-data/
+
+# Local data and build outputs (the dashboard uses the exported copies in app/)
+/data/
+/models/
 .ipynb_checkpoints/
+
+# Editor
+.vscode/
